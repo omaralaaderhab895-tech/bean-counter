@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>عد الحبوب - نسخة مطورة</title>
+  <style>
+    body { font-family: Arial; text-align: center; margin-top: 50px; }
+    canvas { border: 1px solid black; margin-top: 10px; }
+    #upload { margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <h1>عد الحبوب - نسخة مطورة</h1>
+  <input type="file" id="upload" accept="image/*">
+  <p id="result">عدد الحبوب: 0</p>
+  <canvas id="canvas"></canvas>
+
+  <script async src="https://docs.opencv.org/4.8.0/opencv.js" onload="onOpenCvReady();"></script>
+  <script>
+    let input = document.getElementById('upload');
+    let result = document.getElementById('result');
+    let canvas = document.getElementById('canvas');
+    let ctx = canvas.getContext('2d');
+
+    function onOpenCvReady() {
+      console.log('OpenCV.js جاهز');
+    }
+
+    input.addEventListener('change', (e) => {
+      let file = e.target.files[0];
+      let reader = new FileReader();
+      reader.onload = function(event) {
+        let img = new Image();
+        img.onload = function() {
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+
+          let src = cv.imread(canvas);
+          let gray = new cv.Mat();
+          let blurred = new cv.Mat();
+          let thresh = new cv.Mat();
+          let contours = new cv.MatVector();
+          let hierarchy = new cv.Mat();
+
+          cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY, 0);
+          cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0);
+          cv.threshold(blurred, thresh, 0, 255, cv.THRESH_BINARY_INV + cv.THRESH_OTSU);
+
+          let kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(3,3));
+          cv.morphologyEx(thresh, thresh, cv.MORPH_OPEN, kernel);
+
+          cv.findContours(thresh, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+          result.innerText = "عدد الحبوب: " + contours.size();
+
+          for (let i = 0; i < contours.size(); ++i) {
+            let color = new cv.Scalar(255, 0, 0, 255);
+            cv.drawContours(src, contours, i, color, 2, cv.LINE_8, hierarchy, 0);
+          }
+
+          cv.imshow(canvas, src);
+
+          src.delete(); gray.delete(); blurred.delete(); thresh.delete();
+          contours.delete(); hierarchy.delete(); kernel.delete();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  </script>
+</body>
+</html>
